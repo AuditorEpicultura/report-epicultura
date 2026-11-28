@@ -1242,11 +1242,12 @@ body.role-viewer .imp-box, body.role-viewer .pres-prio-label, body.role-viewer .
   <div class="sidebar-footer">
     <div class="week-label">Filter Week</div>
     <div class="week-selector">
-      <button class="week-btn active" onclick="filterWeek('all',this)">All</button>
-      <button class="week-btn" onclick="filterWeek(1,this)">W1</button>
-      <button class="week-btn" onclick="filterWeek(2,this)">W2</button>
-      <button class="week-btn" onclick="filterWeek(3,this)">W3</button>
-      <button class="week-btn" onclick="filterWeek(4,this)">W4</button>
+      <button class="week-btn active" data-w="all" onclick="filterWeek('all',this)">All</button>
+      <button class="week-btn" data-w="1" onclick="filterWeek(1,this)">W1</button>
+      <button class="week-btn" data-w="2" onclick="filterWeek(2,this)">W2</button>
+      <button class="week-btn" data-w="3" onclick="filterWeek(3,this)">W3</button>
+      <button class="week-btn" data-w="4" onclick="filterWeek(4,this)">W4</button>
+      <button class="week-btn" data-w="5" onclick="filterWeek(5,this)">W5</button>
     </div>
   </div>
 </aside>
@@ -1469,9 +1470,10 @@ body.role-viewer .imp-box, body.role-viewer .pres-prio-label, body.role-viewer .
             <option value="2">Week 2</option>
             <option value="3">Week 3</option>
             <option value="4">Week 4</option>
+            <option value="5">Week 5</option>
             <option value="__other__">Lainnya (ketik sendiri)...</option>
           </select>
-          <input type="text" class="form-input" id="f-week-other" placeholder="Misal: Week 5, Extra, dll..."
+          <input type="text" class="form-input" id="f-week-other" placeholder="Misal: Extra, dll..."
             style="display:none;margin-top:6px" oninput="syncOther('week')">
           <input type="hidden" id="f-week" value="">
         </div>
@@ -1539,6 +1541,7 @@ body.role-viewer .imp-box, body.role-viewer .pres-prio-label, body.role-viewer .
           <option value="2">Week 2</option>
           <option value="3">Week 3</option>
           <option value="4">Week 4</option>
+          <option value="5">Week 5</option>
         </select>
         <select class="form-select" id="filter-priority-sel" onchange="filterTablePriority(this.value)" style="min-width:140px;flex-shrink:0">
           <option value="all">Semua Prioritas</option>
@@ -1698,6 +1701,7 @@ body.role-viewer .imp-box, body.role-viewer .pres-prio-label, body.role-viewer .
           <option value="2">Week 2</option>
           <option value="3">Week 3</option>
           <option value="4">Week 4</option>
+          <option value="5">Week 5</option>
         </select>
         <!-- Staff search -->
         <div style="display:flex;align-items:center;gap:6px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;min-width:180px">
@@ -1993,6 +1997,7 @@ body.role-viewer .imp-box, body.role-viewer .pres-prio-label, body.role-viewer .
             <option value="2">Week 2</option>
             <option value="3">Week 3</option>
             <option value="4">Week 4</option>
+            <option value="5">Week 5</option>
           </select>
         </div>
         <div class="form-group">
@@ -2242,6 +2247,19 @@ function filterWeek(w, el) {
   el.classList.add('active');
   const p = document.querySelector('.page.active');
   if (p) navigate(p.id.replace('page-',''));
+}
+
+// Normalisasi nilai Week: "Week 5", "week 5", "WEEK5", "W5", "Minggu ke-5", "ke 5", "kelima", "5" -> angka 5.
+// Teks lain yang bukan nomor week (mis. "Extra") dibiarkan apa adanya.
+const WEEK_WORDS = { satu:1, dua:2, tiga:3, empat:4, lima:5 };
+function normWeek(v) {
+  if (typeof v === 'number' || v === null || v === undefined) return v;
+  const s = String(v).trim();
+  if (!s) return v;
+  const m = /^(?:w(?:eek)?|minggu|mg)?\s*(?:ke)?\s*[-_.:#]?\s*(\d{1,2}|satu|dua|tiga|empat|lima)$/i.exec(s);
+  if (!m) return s;
+  const t = m[1].toLowerCase();
+  return WEEK_WORDS[t] || parseInt(t, 10);
 }
 
 function getFiltered() {
@@ -3946,7 +3964,7 @@ function submitTemuan() {
   const jenis    = document.getElementById('f-jenis').value;
   const tindakan = document.getElementById('f-tindakan').value;
   const wRaw     = document.getElementById('f-week').value;
-  const w        = isNaN(parseInt(wRaw)) ? wRaw : parseInt(wRaw);
+  const w        = normWeek(wRaw);
   const priority = document.getElementById('f-priority').value;
   const link     = document.getElementById('f-link').value;
   const gdrive   = document.getElementById('f-gdrive').value;
@@ -4035,7 +4053,17 @@ function openEditModal(id) {
   document.getElementById('edit-outlet').value = d.outlet || '';
   document.getElementById('edit-div').value = d.div || '';
   document.getElementById('edit-staff').value = d.staff || '';
-  document.getElementById('edit-week').value = String(d.w || '1');
+  {
+    const ew = document.getElementById('edit-week');
+    ew.querySelectorAll('option[data-dyn]').forEach(o => o.remove());
+    const cur = String(normWeek(d.w) || '1');
+    if (![...ew.options].some(o => o.value === cur)) {   // week bebas (mis. "Extra") tetap bisa tampil & tidak berubah jadi 1
+      const op = document.createElement('option');
+      op.value = cur; op.textContent = /^\d+$/.test(cur) ? 'Week ' + cur : cur; op.dataset.dyn = '1';
+      ew.appendChild(op);
+    }
+    ew.value = cur;
+  }
   document.getElementById('edit-jenis').value = d.jenis || 'Kelalaian SOP';
   document.getElementById('edit-tindakan').value = d.tindakan || '';
   document.getElementById('edit-tindakan-direksi').value = d.tindakan_direksi || '';
@@ -4086,7 +4114,7 @@ function saveEdit() {
     outlet,
     div:              document.getElementById('edit-div').value,
     staff,
-    w:                parseInt(document.getElementById('edit-week').value) || 1,
+    w:                normWeek(document.getElementById('edit-week').value) || 1,
     jenis:            document.getElementById('edit-jenis').value,
     tindakan:         document.getElementById('edit-tindakan').value.trim(),
     tindakan_direksi: document.getElementById('edit-tindakan-direksi').value.trim() || document.getElementById('edit-tindakan').value.trim(),
@@ -4419,7 +4447,7 @@ function processExcelFile(file) {
           const tindakan = getVal(r,'tindakan');
           const tdir     = getVal(r,'tindakan_direksi') || tindakan;
           const wRaw     = getVal(r,'w');
-          const w        = isNaN(parseInt(wRaw)) ? (wRaw||1) : parseInt(wRaw);
+          const w        = normWeek(wRaw) || 1;
           return {
             id: 90000 + i,
             tgl:      normalizeDate(getVal(r,'tgl')),
@@ -4584,6 +4612,7 @@ function rtCanon(v) {   // JSON dengan urutan kunci tetap → perbandingan tidak
 function rtClone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
 function rtNorm(d, key) {     // nilai bawaan sama seperti versi sebelumnya
   const o = { ...d };
+  if (o.w !== undefined && o.w !== null) o.w = normWeek(o.w);   // "Week 5" / "week 5" / "W5" -> 5
   if (o.id === undefined || o.id === null || o.id === '') o.id = isNaN(Number(key)) ? key : Number(key);
   if (o.tindakan_direksi == null) o.tindakan_direksi = o.tindakan ?? '';
   if (o.presented == null) o.presented = false;
@@ -5460,7 +5489,7 @@ function processImportFile(file) {
         const tindakan = getV(r,'tindakan');
         const tdir = getV(r,'tindakan_direksi')||tindakan;
         const wRaw = getV(r,'w');
-        const w = isNaN(parseInt(wRaw))?(wRaw||1):parseInt(wRaw);
+        const w = normWeek(wRaw) || 1;
         const rawPrio = getV(r,'priority').toUpperCase();
         return {
           id: maxId+90000+i, tgl:normDate(getV(r,'tgl')), tgl_naik:(getV(r,'tgl_naik') ? normDate(getV(r,'tgl_naik')) : ''), aud:getV(r,'aud'),
